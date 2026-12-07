@@ -4,13 +4,10 @@ using Build.Versioning;
 
 using Microsoft.Extensions.Options;
 
-using ModularPipelines.Attributes;
+using ModularPipelines;
 using ModularPipelines.Context;
-using ModularPipelines.DotNet.Extensions;
 using ModularPipelines.DotNet.Options;
 using ModularPipelines.Git;
-using ModularPipelines.Git.Extensions;
-using ModularPipelines.Modules;
 
 namespace Build.Modules;
 
@@ -24,10 +21,10 @@ public sealed class BuildSampleModule : Module {
         _versions = versions;
     }
 
-    protected override Task ExecuteModuleAsync(IModuleContext context, CancellationToken cancellationToken) {
-        var git = context.Git().Information;
+    protected override async Task ExecuteAsync(IModuleContext context, CancellationToken cancellationToken) {
+        GitRepositoryInfo git = await context.Tools.Git.Information.GetRequiredInfoAsync(cancellationToken);
 
-        return ParallelHelpers.ForEachAsync(
+        await ParallelHelpers.ForEachAsync(
             GetSampleProjects(),
             cancellationToken,
             (projectPath, token) => new ValueTask(BuildSampleProjectAsync(context, git, projectPath, token)),
@@ -36,7 +33,7 @@ public sealed class BuildSampleModule : Module {
 
     private async Task BuildSampleProjectAsync(
         IModuleContext context,
-        IGitInformation git,
+        GitRepositoryInfo git,
         string projectPath,
         CancellationToken cancellationToken) {
         string pluginName = Path.GetFileNameWithoutExtension(projectPath);
@@ -56,7 +53,7 @@ public sealed class BuildSampleModule : Module {
 
     private async Task BuildSampleVersionAsync(
         IModuleContext context,
-        IGitInformation git,
+        GitRepositoryInfo git,
         string projectPath,
         string pluginName,
         string packageContentsPath,
@@ -72,21 +69,20 @@ public sealed class BuildSampleModule : Module {
         Directory.CreateDirectory(bundleDirectory);
         File.Copy(packageContentsPath, Path.Combine(bundleDirectory, "PackageContents.xml"));
 
-        await context.DotNet()
-            .Build(
-                new DotNetBuildOptions {
-                    ProjectSolution = projectPath,
-                    Configuration = _options.Configuration,
-                    NoRestore = false,
-                    NoIncremental = true,
-                    Arguments = ["--force"],
-                    Properties = [
-                        ("RevitVersion", revitVersion),
-                        ("OutputPath", FileSystemHelpers.EnsureTrailingSlash(componentDirectory)),
-                        .._versions.PropertiesFor(git, revitVersion),
-                    ]
-                },
-                cancellationToken: cancellationToken);
+        await context.Tools.DotNet.BuildAsync(
+            new DotNetBuildOptions {
+                ProjectSolution = projectPath,
+                Configuration = _options.Configuration,
+                NoRestore = false,
+                NoIncremental = true,
+                Arguments = ["--force"],
+                Properties = [
+                    ("RevitVersion", revitVersion),
+                    ("OutputPath", FileSystemHelpers.EnsureTrailingSlash(componentDirectory)),
+                    .._versions.PropertiesFor(git, revitVersion),
+                ]
+            },
+            cancellationToken: cancellationToken);
     }
 
     private IEnumerable<string> GetSampleProjects() {

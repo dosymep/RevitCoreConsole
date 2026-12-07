@@ -2,11 +2,9 @@ using Build.Options;
 
 using Microsoft.Extensions.Options;
 
-using ModularPipelines.Attributes;
+using ModularPipelines;
 using ModularPipelines.Context;
-using ModularPipelines.DotNet.Extensions;
 using ModularPipelines.DotNet.Options;
-using ModularPipelines.Modules;
 
 namespace Build.Modules;
 
@@ -18,10 +16,9 @@ public sealed class RestoreModule : Module {
         _options = options.Value;
     }
 
-    protected override async Task ExecuteModuleAsync(IModuleContext context, CancellationToken cancellationToken) {
-        await context.DotNet()
-            .Restore(
-                new DotNetRestoreOptions { ProjectSolution = _options.SolutionPath },
-                cancellationToken: cancellationToken);
+    protected override async Task ExecuteAsync(IModuleContext context, CancellationToken cancellationToken) {
+        await context.Tools.DotNet.RestoreAsync(
+            new DotNetRestoreOptions { ProjectSolution = _options.SolutionPath },
+            cancellationToken: cancellationToken);
     }
 }

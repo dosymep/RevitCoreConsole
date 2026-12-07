@@ -6,10 +6,7 @@ using Build.Options;
 
 using Microsoft.Extensions.Options;
 
-using ModularPipelines.Attributes;
-using ModularPipelines.Configuration;
-using ModularPipelines.Context;
-using ModularPipelines.Modules;
+using ModularPipelines;
 
 namespace Build.Modules;
 
@@ -22,11 +19,10 @@ public sealed class RunConsoleModule : Module {
         _options = options.Value;
     }
 
-    protected override ModuleConfiguration Configure() => ModuleConfiguration.Create()
-        .WithSkipWhen(GitHubActionsSkip.WhenRunningOnGitHubActions)
-        .Build();
+    protected override void Configure(ModuleConfigurationBuilder module) => module
+        .WithSkipWhen(GitHubActionsSkip.WhenRunningOnGitHubActions);
 
-    protected override async Task ExecuteModuleAsync(IModuleContext context, CancellationToken cancellationToken) {
+    protected override async Task ExecuteAsync(IModuleContext context, CancellationToken cancellationToken) {
         ConsoleRunJob[] jobs = [.. PrepareJobs()];
         var runningProcesses = new ConcurrentDictionary<int, Process>();
 

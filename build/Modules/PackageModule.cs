@@ -3,9 +3,7 @@ using Build.Options;
 
 using Microsoft.Extensions.Options;
 
-using ModularPipelines.Attributes;
-using ModularPipelines.Context;
-using ModularPipelines.Modules;
+using ModularPipelines;
 
 namespace Build.Modules;
 
@@ -17,7 +15,7 @@ public sealed class PackageModule : Module {
         _options = options.Value;
     }
 
-    protected override Task ExecuteModuleAsync(IModuleContext context, CancellationToken cancellationToken) {
+    protected override Task ExecuteAsync(IModuleContext context, CancellationToken cancellationToken) {
         Directory.CreateDirectory(_options.ArtifactsDirectory);
 
         return ParallelHelpers.ForEachAsync(
