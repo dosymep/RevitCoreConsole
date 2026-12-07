@@ -3,9 +3,7 @@ using Build.Options;
 
 using Microsoft.Extensions.Options;
 
-using ModularPipelines.Attributes;
-using ModularPipelines.Context;
-using ModularPipelines.Modules;
+using ModularPipelines;
 
 namespace Build.Modules;
 
@@ -17,7 +15,7 @@ public sealed class PackageSampleModule : Module {
         _options = options.Value;
     }
 
-    protected override async Task ExecuteModuleAsync(IModuleContext context, CancellationToken cancellationToken) {
+    protected override async Task ExecuteAsync(IModuleContext context, CancellationToken cancellationToken) {
         Directory.CreateDirectory(_options.ArtifactsDirectory);
 
         string stagingRoot = Path.Combine(_options.ArtifactsDirectory, ".staging");

@@ -2,9 +2,7 @@
 using Microsoft.Extensions.Options;
 
 using ModularPipelines;
-using ModularPipelines.Extensions;
 
-using Build;
 using Build.Helpers;
 using Build.Modules;
 using Build.Options;
@@ -48,4 +46,4 @@ builder.AddModule<PackageSampleModule>();
 builder.AddModule<TestsModule>();
 builder.AddModule<RunConsoleModule>();
 
-await builder.Build().RunAsync();
+await builder.RunAsync();

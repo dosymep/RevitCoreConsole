@@ -400,3 +400,6 @@ FodyWeavers.xsd
 
 .idea
 appsettings.*.json
+
+# ModularPipelines local run history
+.modularpipelines/

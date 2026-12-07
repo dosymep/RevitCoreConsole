@@ -2,8 +2,7 @@ using Build.Options;
 
 using Microsoft.Extensions.Options;
 
-using ModularPipelines.Context;
-using ModularPipelines.Modules;
+using ModularPipelines;
 
 namespace Build.Modules;
 
@@ -14,15 +13,15 @@ public sealed class CleanModule : Module {
         _options = options.Value;
     }
 
-    protected override Task ExecuteModuleAsync(IModuleContext context, CancellationToken cancellationToken) {
+    protected override Task ExecuteAsync(IModuleContext context, CancellationToken cancellationToken) {
         DeleteDirectory(_options.BinDirectory);
         DeleteDirectory(_options.ArtifactsDirectory);
         DeleteDirectory(_options.TestResultsDirectory);
-        
+
         DeleteBinAndObj(_options.SrcDirectory);
         DeleteBinAndObj(_options.SamplesDirectory);
         DeleteBinAndObj(_options.TestsDirectory);
-      
+
         return Task.CompletedTask;
     }
 

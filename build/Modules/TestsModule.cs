@@ -3,10 +3,8 @@ using Build.Options;
 
 using Microsoft.Extensions.Options;
 
-using ModularPipelines.Attributes;
-using ModularPipelines.Configuration;
-using ModularPipelines.Context;
-using ModularPipelines.Modules;
+using ModularPipelines;
+using ModularPipelines.Options;
 
 namespace Build.Modules;
 
@@ -18,11 +16,10 @@ public sealed class TestsModule : Module {
         _options = options.Value;
     }
 
-    protected override ModuleConfiguration Configure() => ModuleConfiguration.Create()
-        .WithSkipWhen(GitHubActionsSkip.WhenRunningOnGitHubActions)
-        .Build();
+    protected override void Configure(ModuleConfigurationBuilder module) => module
+        .WithSkipWhen(GitHubActionsSkip.WhenRunningOnGitHubActions);
 
-    protected override async Task ExecuteModuleAsync(IModuleContext context, CancellationToken cancellationToken) {
+    protected override async Task ExecuteAsync(IModuleContext context, CancellationToken cancellationToken) {
         string testProjectPath = Path.Combine(
             _options.TestsDirectory,
             "RevitEngine.UnitTests",
@@ -40,9 +37,8 @@ public sealed class TestsModule : Module {
         CancellationToken cancellationToken) {
         // Use classic `dotnet test <csproj>` — ModularPipelines DotNetTestOptions
         // maps to MTP `--project` and breaks MSBuild `-p:` properties (MSB1001).
-        await context.Shell.Command.ExecuteCommandLineTool(
-            new ExecutableCommandOptions {
-                Tool = "dotnet",
+        await context.Shell.RunAsync(
+            new CommandLineToolOptions("dotnet") {
                 Arguments = [
                     "test",
                     testProjectPath,
