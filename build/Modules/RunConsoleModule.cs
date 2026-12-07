@@ -1,12 +1,10 @@
-using System.Collections.Concurrent;
-using System.Diagnostics;
-
 using Build.Helpers;
 using Build.Options;
 
 using Microsoft.Extensions.Options;
 
 using ModularPipelines;
+using ModularPipelines.Options;
 
 namespace Build.Modules;
 
@@ -24,89 +22,40 @@ public sealed class RunConsoleModule : Module {
 
     protected override async Task ExecuteAsync(IModuleContext context, CancellationToken cancellationToken) {
         ConsoleRunJob[] jobs = [.. PrepareJobs()];
-        var runningProcesses = new ConcurrentDictionary<int, Process>();
 
-        await using var registration = cancellationToken.Register(
-            static state => KillAll((ConcurrentDictionary<int, Process>) state!),
-            runningProcesses);
-
-        try {
-            await ParallelHelpers.ForEachAsync(
-                jobs,
-                cancellationToken,
-                (job, token) => new ValueTask(RunConsoleAsync(job, runningProcesses, token)),
-                _options.MaxDegreeOfParallelism);
-        } finally {
-            KillAll(runningProcesses);
-        }
+        await ParallelHelpers.ForEachAsync(
+            jobs,
+            cancellationToken,
+            (job, token) => new ValueTask(RunConsoleAsync(context, job, token)),
+            _options.MaxDegreeOfParallelism);
     }
 
     private static async Task RunConsoleAsync(
+        IModuleContext context,
         ConsoleRunJob job,
-        ConcurrentDictionary<int, Process> runningProcesses,
         CancellationToken cancellationToken) {
         string stdoutPath = Path.Combine(job.WorkDirectory, "stdout.log");
         string stderrPath = Path.Combine(job.WorkDirectory, "stderr.log");
 
-        var startInfo = new ProcessStartInfo {
-            FileName = job.ConsoleExe,
-            WorkingDirectory = Path.GetDirectoryName(job.ConsoleExe),
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        startInfo.ArgumentList.Add("/i");
-        startInfo.ArgumentList.Add(job.ModelPath);
-        startInfo.ArgumentList.Add("/al");
-        startInfo.ArgumentList.Add(job.BundleZipPath);
+        CommandResult result = await context.Shell.RunAsync(
+            new CommandLineToolOptions(job.ConsoleExe) {
+                Arguments = [
+                    "/i", job.ModelPath,
+                    "/al", job.BundleZipPath,
+                ]
+            },
+            new CommandExecutionOptions {
+                WorkingDirectory = Path.GetDirectoryName(job.ConsoleExe),
+                ThrowOnNonZeroExitCode = false,
+            },
+            cancellationToken);
 
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException($"Failed to start '{job.ConsoleExe}'.");
+        await File.WriteAllTextAsync(stdoutPath, result.StandardOutput, cancellationToken);
+        await File.WriteAllTextAsync(stderrPath, result.StandardError, cancellationToken);
 
-        runningProcesses[process.Id] = process;
-
-        try {
-            await using FileStream stdoutFile = File.Create(stdoutPath);
-            await using FileStream stderrFile = File.Create(stderrPath);
-
-            Task stdoutCopy = process.StandardOutput.BaseStream.CopyToAsync(stdoutFile, cancellationToken);
-            Task stderrCopy = process.StandardError.BaseStream.CopyToAsync(stderrFile, cancellationToken);
-
-            try {
-                await process.WaitForExitAsync(cancellationToken);
-                await Task.WhenAll(stdoutCopy, stderrCopy);
-            } catch(OperationCanceledException) {
-                TryKill(process);
-                throw;
-            }
-
-            if(process.ExitCode != 0) {
-                throw new InvalidOperationException(
-                    $"RevitCoreConsole exited with code {process.ExitCode}. See '{stdoutPath}' and '{stderrPath}'.");
-            }
-        } finally {
-            runningProcesses.TryRemove(process.Id, out _);
-        }
-    }
-
-    private static void KillAll(ConcurrentDictionary<int, Process> runningProcesses) {
-        foreach(var pair in runningProcesses.ToArray()) {
-            if(runningProcesses.TryRemove(pair.Key, out var process)) {
-                TryKill(process);
-            }
-        }
-    }
-
-    private static void TryKill(Process process) {
-        try {
-            if(!process.HasExited) {
-                process.Kill(entireProcessTree: true);
-                process.WaitForExit(milliseconds: 5_000);
-            }
-        } catch(InvalidOperationException) {
-        } catch(NotSupportedException) {
-        } catch(System.ComponentModel.Win32Exception) {
+        if(result.ExitCode != 0) {
+            throw new InvalidOperationException(
+                $"RevitCoreConsole exited with code {result.ExitCode}. See '{stdoutPath}' and '{stderrPath}'.");
         }
     }
 
