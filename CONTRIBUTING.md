@@ -27,11 +27,11 @@ dotnet run --project build
 
 By default the pipeline builds Revit **2018–2027** in **Release**. Override with environment variables:
 
-| Variable | Example |
-| :--- | :--- |
-| `CONFIGURATION` | `Release` |
-| `REVIT_VERSIONS` | `2025,2026` |
-| `MAX_PARALLELISM` | `2` |
+| Variable          | Example     |
+|:------------------|:------------|
+| `CONFIGURATION`   | `Release`   |
+| `REVIT_VERSIONS`  | `2025,2026` |
+| `MAX_PARALLELISM` | `2`         |
 
 PowerShell example:
 
@@ -45,20 +45,21 @@ More details: [README.md](README.md).
 
 ## Project layout
 
-| Path | Purpose |
-| :--- | :--- |
-| `src/RevitCoreConsole/` | CLI host |
-| `src/RevitEngine/` | Revit host, bundles, Design Automation runtime |
-| `src/RevitEngine.DBApplications/` | `.addin` parsing and DB application factory |
-| `samples/` | Example `IExternalDBApplication` AppBundles |
-| `build/` | ModularPipelines build, package, test, and run stages |
-| `tests/` | Unit tests |
+| Path                              | Purpose                                               |
+|:----------------------------------|:------------------------------------------------------|
+| `src/RevitCoreConsole/`           | CLI host                                              |
+| `src/RevitEngine/`                | Revit host, bundles, Design Automation runtime        |
+| `src/RevitEngine.DBApplications/` | `.addin` parsing and DB application factory           |
+| `samples/`                        | Example `IExternalDBApplication` AppBundles           |
+| `build/`                          | ModularPipelines build, package, test, and run stages |
+| `tests/`                          | Unit tests                                            |
 
 ## Coding guidelines
 
 - Match the existing C# style, naming, and file organization.
 - Prefer small, purposeful types over large catch-all classes.
-- Do not commit secrets, local license keys, or machine-specific absolute paths that are not already part of the sample `appsettings.*.json` pattern.
+- Do not commit secrets, local license keys, or machine-specific absolute paths that are not already part of the sample
+  `appsettings.*.json` pattern.
 - Update both `README.md` and `README.ru.md` when user-facing behavior changes (CLI options, build defaults, samples).
 - Add or update unit tests when changing parsers, options, or engine configuration.
 
@@ -85,16 +86,20 @@ $env:REVIT_VERSIONS = "2025"
 dotnet run --project build
 ```
 
-The **Run** stage launches packaged samples against local Revit and is skipped on GitHub Actions.
+The **Run** stage launches packaged sample zips against local Revit via ModularPipelines `Shell`, writes `stdout.log` /
+`stderr.log` under `bin/<revitVersion>/runs/<Sample>/`, skips missing Revit installs, and is skipped on GitHub Actions.
+
+Package `Version` / `InformationalVersion` come from `build/Versioning/BuildVersionFactory.cs` (tag → exact version;
+`main` → base; `develop` → `beta.<n>`; other branches → `alpha.<n>`). See [README.md](README.md#package-versioning).
 
 ## Pull requests
 
 1. Branch from `main`.
 2. Make your changes and ensure the relevant build/tests pass locally.
 3. Write a clear PR title and describe:
-   - what changed
-   - why it changed
-   - how you tested it
+    - what changed
+    - why it changed
+    - how you tested it
 4. Link related issues.
 5. Keep the PR limited to one concern (feature, fix, docs, or refactor).
 
